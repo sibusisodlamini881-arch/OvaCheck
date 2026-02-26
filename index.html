@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>OvaCheck – Egg Freshness Scanner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --yolk: #F4A820;
+    --yolk-deep: #D4840A;
+    --shell: #F5ECD7;
+    --bg: #0A0C0F;
+    --panel: #111318;
+    --panel2: #181C22;
+    --border: rgba(255,255,255,0.07);
+    --green: #2EE89B;
+    --red: #FF4D6D;
+    --amber: #FFBE3D;
+    --text: #E8E4DC;
+    --muted: #6B7280;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px 0;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    letter-spacing: 3px;
+    color: var(--yolk);
+  }
+
+  .logo span { color: var(--text); }
+
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+  }
+
+  /* WATCH TOGGLE */
+  .mode-toggle {
+    display: flex;
+    gap: 6px;
+    margin: 20px 0 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 4px;
+  }
+
+  .mode-btn {
+    padding: 7px 20px;
+    border-radius: 24px;
+    border: none;
+    background: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+
+  .mode-btn.active {
+    background: var(--yolk);
+    color: #000;
+    font-weight: 500;
+  }
+
+  /* MAIN SCANNER CARD */
+  .scanner-wrap {
+    width: 100%;
+    max-width: 480px;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* WATCH VIEW */
+  .watch-view {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 20px 0;
+  }
+
+  .watch-view.visible { display: flex; }
+
+  .watch-body {
+    width: 200px;
+    height: 230px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+    box-shadow: 0 0 60px rgba(244,168,32,0.08), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  .watch-crown {
+    position: absolute;
+    right: -8px;
+    top: 60px;
+    width: 8px;
+    height: 40px;
+    background: var(--panel2);
+    border-radius: 0 6px 6px 0;
+    border: 1px solid var(--border);
+  }
+
+  .watch-band {
+    width: 160px;
+    height: 60px;
+    background: #1A1E26;
+    border-radius: 0 0 16px 16px;
+    border: 1px solid var(--border);
+    border-top: none;
+  }
+
+  .watch-band.top {
+    border-radius: 16px 16px 0 0;
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+  }
+
+  .watch-screen {
+    font-family: 'DM Mono', monospace;
+    text-align: center;
+  }
+
+  .watch-scan-ring {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 3px solid var(--yolk);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    animation: pulse-ring 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-ring {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(244,168,32,0.4), 0 0 0 10px rgba(244,168,32,0.1); }
+    50% { box-shadow: 0 0 0 12px rgba(244,168,32,0.0), 0 0 0 24px rgba(244,168,32,0.0); }
+  }
+
+  .watch-egg-icon {
+    font-size: 32px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .watch-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .watch-status {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--green);
+  }
+
+  .proximity-bar {
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .proximity-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .proximity-track {
+    height: 6px;
+    background: var(--panel2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .proximity-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--yolk-deep), var(--yolk));
+    border-radius: 3px;
+    transition: width 0.3s ease;
+  }
+
+  /* PHONE VIEW */
+  .phone-view { display: flex; flex-direction: column; gap: 16px; }
+  .phone-view.hidden { display: none; }
+
+  /* SCANNER VIEWPORT */
+  .scanner-viewport {
+    width: 100%;
+    height: 300px;
+    border-radius: 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .scan-grid {
+    position: absolute;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(244,168,32,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(244,168,32,0.04) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  .scan-corners { position: absolute; inset: 20px; }
+
+  .corner {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-color: var(--yolk);
+    border-style: solid;
+    opacity: 0.8;
+  }
+
+  .corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+  .corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+  .corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+  .corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+  .scan-line {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--yolk), transparent);
+    top: 20px;
+    box-shadow: 0 0 12px rgba(244,168,32,0.6);
+    animation: scanline 2.5s ease-in-out infinite;
+    opacity: 0;
+  }
+
+  @keyframes scanline {
+    0% { top: 20px; opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { top: calc(100% - 20px); opacity: 0; }
+  }
+
+  .egg-target {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .egg-silhouette {
+    font-size: 80px;
+    filter: drop-shadow(0 0 20px rgba(244,168,32,0.3));
+    transition: all 0.5s;
+  }
+
+  .scan-status-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* IR SPECTRUM BAR */
+  .spectrum-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 20px;
+  }
+
+  .panel-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .spectrum-bars {
+    display: flex;
+    gap: 4px;
+    align-items: flex-end;
+    height: 60px;
+  }
+
+  .spec-bar {
+    flex: 1;
+    background: var(--panel2);
+    border-radius: 3px 3px 0 0;
+    position: relative;
+    overflow: hidden;
+    transition: height 0.5s ease;
+  }
+
+  .spec-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-radius: 3px 3px 0 0;
+    transition: height 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .spec-labels {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .spec-label {
+    flex: 1;
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  /* RESULT CARD */
+  .result-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .result-card.visible { display: flex; }
+
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .result-indicator {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .result-indicator.fresh { background: rgba(46,232,155,0.15); border: 2px solid var(--green); }
+  .result-indicator.marginal { background: rgba(255,190,61,0.15); border: 2px solid var(--amber); }
+  .result-indicator.old { background: rgba(255,77,109,0.15); border: 2px solid var(--red); }
+
+  .result-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 2px;
+  }
+
+  .result-title.fresh { color: var(--green); }
+  .result-title.marginal { color: var(--amber); }
+  .result-title.old { color: var(--red); }
+
+  .result-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: -2px;
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .metric {
+    background: var(--panel2);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .metric-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .metric-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .metric-value.good { color: var(--green); }
+  .metric-value.warn { color: var(--amber); }
+  .metric-value.bad { color: var(--red); }
+
+  .freshness-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .freshness-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .freshness-track {
+    height: 8px;
+    background: var(--panel2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .freshness-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .recommendation {
+    background: var(--panel2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text);
+    border-left: 3px solid var(--yolk);
+  }
+
+  /* SCAN BUTTON */
+  .scan-btn {
+    width: 100%;
+    padding: 16px;
+    border-radius: 14px;
+    border: none;
+    background: linear-gradient(135deg, var(--yolk-deep), var(--yolk));
+    color: #000;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 24px rgba(244,168,32,0.25);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scan-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .scan-btn:hover::before { opacity: 1; }
+  .scan-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 30px rgba(244,168,32,0.35); }
+  .scan-btn:active { transform: translateY(0); }
+
+  .scan-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* TECH INFO */
+  .tech-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 20px;
+  }
+
+  .tech-item {
+    display: flex;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tech-item:last-child { border-bottom: none; }
+
+  .tech-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--yolk);
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .tech-text { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .tech-text strong { color: var(--text); }
+
+  .scanning-anim {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--yolk);
+    letter-spacing: 1px;
+  }
+
+  .scanning-anim.visible { display: flex; }
+
+  .dot-pulse {
+    display: flex;
+    gap: 4px;
+  }
+
+  .dot-pulse span {
+    width: 5px;
+    height: 5px;
+    background: var(--yolk);
+    border-radius: 50%;
+    animation: dotpulse 1.2s ease-in-out infinite;
+  }
+
+  .dot-pulse span:nth-child(2) { animation-delay: 0.2s; }
+  .dot-pulse span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes dotpulse {
+    0%, 80%, 100% { transform: scale(0.5); opacity: 0.3; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  footer {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    padding: 20px;
+    opacity: 0.5;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">Ova<span>Check</span></div>
+  <div class="badge">IR SENSOR v2.1</div>
+</div>
+
+<div class="mode-toggle">
+  <button class="mode-btn active" onclick="setMode('phone')">📱 Phone</button>
+  <button class="mode-btn" onclick="setMode('watch')">⌚ Watch</button>
+</div>
+
+<!-- WATCH VIEW -->
+<div class="scanner-wrap">
+<div class="watch-view" id="watchView">
+  <div class="watch-band top" style="width:160px"></div>
+  <div class="watch-body">
+    <div class="watch-crown"></div>
+    <div class="watch-scan-ring">
+      <div class="watch-egg-icon">🥚</div>
+    </div>
+    <div class="watch-screen">
+      <div class="watch-status" id="watchStatus">SCANNING...</div>
+      <div class="watch-label">Bring near eggs</div>
+    </div>
+  </div>
+  <div class="watch-band"></div>
+
+  <div class="proximity-bar">
+    <div class="proximity-label">
+      <span>PROXIMITY</span>
+      <span id="proxVal">0 cm</span>
+    </div>
+    <div class="proximity-track">
+      <div class="proximity-fill" id="proxFill"></div>
+    </div>
+  </div>
+
+  <div class="result-card" id="watchResult">
+    <div class="result-header">
+      <div class="result-indicator fresh" id="watchIndicator">✓</div>
+      <div>
+        <div class="result-title fresh" id="watchTitle">FRESH</div>
+        <div class="result-sub" id="watchSub">Approx. 3–5 days old</div>
+      </div>
+    </div>
+    <div class="recommendation" id="watchRec">Safe to eat. Store in refrigerator.</div>
+  </div>
+
+  <button class="scan-btn" style="width:200px;font-size:16px" onclick="runWatchScan()">SCAN EGG</button>
+</div>
+
+<!-- PHONE VIEW -->
+<div class="phone-view" id="phoneView">
+
+  <div class="scanner-viewport">
+    <div class="scan-grid"></div>
+    <div class="scan-corners">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+    </div>
+    <div class="scan-line" id="scanLine"></div>
+    <div class="egg-target">
+      <div class="egg-silhouette" id="eggIcon">🥚</div>
+      <div class="scan-status-text" id="scanText">TAP SCAN TO BEGIN</div>
+    </div>
+  </div>
+
+  <!-- IR Spectrum -->
+  <div class="spectrum-panel">
+    <div class="panel-title">IR Spectral Analysis</div>
+    <div class="spectrum-bars" id="specBars">
+      <!-- Generated by JS -->
+    </div>
+    <div class="spec-labels" id="specLabels"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-header">
+      <div class="result-indicator" id="resultIndicator">✓</div>
+      <div>
+        <div class="result-title" id="resultTitle">FRESH</div>
+        <div class="result-sub" id="resultSub">Scanned just now</div>
+      </div>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric">
+        <div class="metric-label">Air Cell</div>
+        <div class="metric-value good" id="mAir">3.2 mm</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">H₂S Level</div>
+        <div class="metric-value good" id="mH2S">Trace</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">NIR Scatter</div>
+        <div class="metric-value good" id="mNIR">0.82</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Freshness</div>
+        <div class="metric-value good" id="mScore">94%</div>
+      </div>
+    </div>
+    <div class="freshness-bar-wrap">
+      <div class="freshness-label">
+        <span>FRESHNESS INDEX</span>
+        <span id="freshPct">94%</span>
+      </div>
+      <div class="freshness-track">
+        <div class="freshness-fill" id="freshFill" style="width:0%; background: var(--green)"></div>
+      </div>
+    </div>
+    <div class="recommendation" id="recommendation">
+      This egg is very fresh. Ideal for poaching, frying, or any recipe requiring peak quality.
+    </div>
+  </div>
+
+  <div class="scanning-anim" id="scanAnim">
+    <div class="dot-pulse"><span></span><span></span><span></span></div>
+    ANALYZING SPECTRAL DATA
+  </div>
+
+  <button class="scan-btn" id="scanBtn" onclick="runScan()">SCAN EGG</button>
+
+  <!-- Tech info -->
+  <div class="tech-panel">
+    <div class="panel-title">How It Works</div>
+    <div class="tech-item">
+      <div class="tech-dot"></div>
+      <div class="tech-text"><strong>Near-Infrared (NIR) Spectroscopy</strong> — Light at 780–2500 nm penetrates the eggshell and scatters based on interior composition. Fresh eggs scatter differently than old ones.</div>
+    </div>
+    <div class="tech-item">
+      <div class="tech-dot"></div>
+      <div class="tech-text"><strong>Air Cell Detection</strong> — As eggs age, moisture evaporates through the porous shell. The growing air pocket is measured by IR reflectance depth mapping.</div>
+    </div>
+    <div class="tech-item">
+      <div class="tech-dot"></div>
+      <div class="tech-text"><strong>H₂S & Volatile Detection</strong> — Gas sensors detect hydrogen sulfide and other spoilage compounds at parts-per-billion levels through the shell.</div>
+    </div>
+    <div class="tech-item">
+      <div class="tech-dot"></div>
+      <div class="tech-text"><strong>Proximity Auto-Scan</strong> — On smartwatch, the IR emitter activates when the sensor is within <strong>5 cm</strong> of an egg carton (detected via IR reflection baseline).</div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<footer>OVACHECK · NIR SPECTRAL ENGINE · PROTOTYPE v2.1</footer>
+
+<script>
+  let currentMode = 'phone';
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.mode-btn').forEach((b, i) => {
+      b.classList.toggle('active', (i === 0 && mode === 'phone') || (i === 1 && mode === 'watch'));
+    });
+    document.getElementById('phoneView').classList.toggle('hidden', mode === 'watch');
+    document.getElementById('watchView').classList.toggle('visible', mode === 'watch');
+  }
+
+  // Build spectrum bars
+  const wavelengths = ['700', '800', '940', '1050', '1200', '1450', '1650', '1900', '2100', '2400'];
+  const colors = ['#FF6B6B','#FF9A3C','#F4A820','#E8C547','#9EE493','#4ECDC4','#45B7D1','#6C8EBF','#9B59B6','#E74C3C'];
+  const defaultH = [20,35,55,70,85,40,60,45,30,20];
+
+  const barsEl = document.getElementById('specBars');
+  const labelsEl = document.getElementById('specLabels');
+
+  wavelengths.forEach((w, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'spec-bar';
+    bar.style.height = '60px';
+    const fill = document.createElement('div');
+    fill.className = 'spec-fill';
+    fill.style.height = defaultH[i] + '%';
+    fill.style.background = colors[i];
+    fill.style.opacity = '0.5';
+    bar.appendChild(fill);
+    barsEl.appendChild(bar);
+
+    const label = document.createElement('div');
+    label.className = 'spec-label';
+    label.textContent = w;
+    labelsEl.appendChild(label);
+  });
+
+  const fills = document.querySelectorAll('.spec-fill');
+
+  function animateSpectrum(profile) {
+    fills.forEach((f, i) => {
+      f.style.height = profile[i] + '%';
+      f.style.opacity = '0.9';
+    });
+  }
+
+  const profiles = {
+    fresh: [15, 40, 85, 92, 78, 35, 55, 30, 20, 10],
+    marginal: [30, 55, 60, 70, 55, 50, 65, 55, 40, 30],
+    old: [60, 75, 40, 45, 35, 70, 80, 72, 60, 55]
+  };
+
+  const results = {
+    fresh: {
+      cls: 'fresh',
+      icon: '✓',
+      title: 'VERY FRESH',
+      sub: 'Approx. 2–5 days old',
+      air: '3.1 mm',
+      h2s: 'Trace',
+      nir: '0.84',
+      score: '94%',
+      fill: 94,
+      color: 'var(--green)',
+      rec: 'Peak freshness. Excellent for poaching, soft-boiling, or any dish where quality matters.',
+      emoji: '🥚',
+      watchStatus: '✓ FRESH',
+      watchSub: 'Approx. 3–5 days old',
+      watchRec: 'Safe to eat. Peak freshness.',
+    },
+    marginal: {
+      cls: 'marginal',
+      icon: '~',
+      title: 'STILL OK',
+      sub: 'Approx. 2–3 weeks old',
+      air: '7.8 mm',
+      h2s: 'Low',
+      nir: '0.61',
+      score: '58%',
+      fill: 58,
+      color: 'var(--amber)',
+      rec: 'Use soon. Good for baking, scrambled eggs, or hard-boiling. Not ideal for raw or poached.',
+      emoji: '🥚',
+      watchStatus: '~ USE SOON',
+      watchSub: 'About 2–3 weeks old',
+      watchRec: 'Acceptable. Use within 2 days.',
+    },
+    old: {
+      cls: 'old',
+      icon: '✕',
+      title: 'PAST PRIME',
+      sub: 'Approx. 4–5+ weeks old',
+      air: '14.2 mm',
+      h2s: 'High',
+      nir: '0.33',
+      score: '22%',
+      fill: 22,
+      color: 'var(--red)',
+      rec: '⚠ Discard recommended. Float test confirms large air cell. Possible spoilage.',
+      emoji: '🥴',
+      watchStatus: '✕ DISCARD',
+      watchSub: '4–5+ weeks old',
+      watchRec: 'Not recommended. Discard.',
+    }
+  };
+
+  let scanning = false;
+
+  function runScan() {
+    if (scanning) return;
+    scanning = true;
+
+    const btn = document.getElementById('scanBtn');
+    const scanLine = document.getElementById('scanLine');
+    const scanText = document.getElementById('scanText');
+    const scanAnim = document.getElementById('scanAnim');
+    const resultCard = document.getElementById('resultCard');
+    const eggIcon = document.getElementById('eggIcon');
+
+    btn.disabled = true;
+    btn.textContent = 'SCANNING...';
+    resultCard.classList.remove('visible');
+    scanLine.style.animation = 'none';
+    scanLine.offsetHeight;
+    scanLine.style.animation = 'scanline 2.5s ease-in-out infinite';
+    scanText.textContent = 'EMITTING IR SPECTRUM...';
+    scanAnim.classList.add('visible');
+    eggIcon.style.filter = 'drop-shadow(0 0 30px rgba(244,168,32,0.8))';
+
+    setTimeout(() => { scanText.textContent = 'ANALYZING SCATTER PATTERN...'; }, 1000);
+    setTimeout(() => { scanText.textContent = 'COMPUTING FRESHNESS INDEX...'; }, 2000);
+
+    setTimeout(() => {
+      const types = ['fresh', 'fresh', 'marginal', 'old'];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const r = results[type];
+
+      animateSpectrum(profiles[type]);
+
+      scanText.textContent = 'SCAN COMPLETE';
+      scanLine.style.animation = 'none';
+      scanAnim.classList.remove('visible');
+      eggIcon.textContent = r.emoji;
+
+      // Populate result
+      const ind = document.getElementById('resultIndicator');
+      ind.className = 'result-indicator ' + r.cls;
+      ind.textContent = r.icon;
+
+      const title = document.getElementById('resultTitle');
+      title.className = 'result-title ' + r.cls;
+      title.textContent = r.title;
+
+      document.getElementById('resultSub').textContent = r.sub;
+
+      const valClass = r.cls === 'fresh' ? 'good' : r.cls === 'marginal' ? 'warn' : 'bad';
+      ['mAir','mH2S','mNIR','mScore'].forEach(id => {
+        document.getElementById(id).className = 'metric-value ' + valClass;
+      });
+      document.getElementById('mAir').textContent = r.air;
+      document.getElementById('mH2S').textContent = r.h2s;
+      document.getElementById('mNIR').textContent = r.nir;
+      document.getElementById('mScore').textContent = r.score;
+      document.getElementById('freshPct').textContent = r.score;
+      document.getElementById('freshFill').style.width = r.fill + '%';
+      document.getElementById('freshFill').style.background = r.color;
+      document.getElementById('recommendation').textContent = r.rec;
+
+      resultCard.classList.add('visible');
+
+      btn.disabled = false;
+      btn.textContent = 'SCAN AGAIN';
+      scanning = false;
+    }, 3200);
+  }
+
+  // WATCH SCAN
+  let watchScanning = false;
+
+  function runWatchScan() {
+    if (watchScanning) return;
+    watchScanning = true;
+
+    const proxFill = document.getElementById('proxFill');
+    const proxVal = document.getElementById('proxVal');
+    const watchStatus = document.getElementById('watchStatus');
+    const watchResult = document.getElementById('watchResult');
+
+    watchResult.classList.remove('visible');
+
+    let prox = 0;
+    const proxInterval = setInterval(() => {
+      prox += 5;
+      if (prox > 100) prox = 100;
+      proxFill.style.width = prox + '%';
+      proxVal.textContent = Math.round((100 - prox) / 10) + ' cm';
+      if (prox >= 100) clearInterval(proxInterval);
+    }, 80);
+
+    const statuses = ['EMITTING IR...', 'SCANNING...', 'ANALYZING...'];
+    let si = 0;
+    const statusInt = setInterval(() => {
+      watchStatus.textContent = statuses[si % statuses.length];
+      si++;
+    }, 700);
+
+    setTimeout(() => {
+      clearInterval(statusInt);
+
+      const types = ['fresh', 'fresh', 'marginal', 'old'];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const r = results[type];
+
+      watchStatus.textContent = r.watchStatus;
+      document.getElementById('watchIndicator').className = 'result-indicator ' + r.cls;
+      document.getElementById('watchIndicator').textContent = r.icon;
+      document.getElementById('watchTitle').className = 'result-title ' + r.cls;
+      document.getElementById('watchTitle').textContent = r.title;
+      document.getElementById('watchSub').textContent = r.watchSub;
+      document.getElementById('watchRec').textContent = r.watchRec;
+
+      watchResult.classList.add('visible');
+      watchScanning = false;
+    }, 3000);
+  }
+
+  // Default spectrum idle state
+  animateSpectrum(defaultH);
+</script>
+</body>
+</html>
